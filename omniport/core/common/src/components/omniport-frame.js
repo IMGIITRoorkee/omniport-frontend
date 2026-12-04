@@ -5,6 +5,7 @@ import { isMobile, isBrowser } from 'react-device-detect'
 import Sidebar from 'core/common/src/components/primary-sidebar'
 import { AppHeader, AppFooter, AppMain, Loading } from 'formula_one'
 import configs from 'core/src/configs/configs.json'
+import { lazyComponent } from 'core/common/src/utils/lazy'
 
 import main from 'formula_one/src/css/app.css'
 
@@ -36,8 +37,9 @@ export class OmniportFrame extends React.PureComponent {
                     <Route
                       key={index}
                       path={service.baseUrl}
-                      component={React.lazy(() =>
-                        import(`services/${service.source}`)
+                      component={lazyComponent(
+                        `services/${service.source}`,
+                        () => import(`services/${service.source}`)
                       )}
                     />
                   )

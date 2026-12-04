@@ -8,8 +8,9 @@ import {
 import { connect } from 'react-redux'
 import { SemanticToastContainer } from 'react-semantic-toasts'
 
-import { Loading, NoMatch } from 'formula_one'
+import { Loading, NoMatch, ServerBusy } from 'formula_one'
 import { setAppList } from 'core/common/src/actions/appList'
+import { lazyComponent } from 'core/common/src/utils/lazy'
 
 import primarySidebarConfig from 'core/src/configs/primarySidebarConfigs.json'
 import configs from 'core/src/configs/configs.json'
@@ -26,13 +27,12 @@ class App extends Component {
   }
 
   componentDidUpdate (prevProps) {
-    /* Update appList when 
-       1. Authentication changes
-       2. A person is authenticated and appList is errored
+    /* Update appList when authentication changes.
+       Do not reload it here when it has errored: that re-requested it on
+       every update, an endless loop when the server is failing. Retrying
+       after a busy server is done, with growing delays, in setAppList.
     */
-    if (this.props.isAuthenticated !== prevProps.isAuthenticated ||
-        (this.props.isAuthenticated === true && this.props.appList.errored === true)
-      ) {
+    if (this.props.isAuthenticated !== prevProps.isAuthenticated) {
       this.props.setAppList()
     }
   }
@@ -86,8 +86,9 @@ class App extends Component {
                   <Route
                     path={service.baseUrl}
                     key={index}
-                    component={React.lazy(() =>
-                      import(`services/${service.source}`)
+                    component={lazyComponent(
+                      `services/${service.source}`,
+                      () => import(`services/${service.source}`)
                     )}
                   />
                 )
@@ -103,8 +104,9 @@ class App extends Component {
                   <Route
                     path={`/public${app.public.baseUrl}`}
                     key={index}
-                    component={React.lazy(() =>
-                      import(`apps/${app.public.source}`)
+                    component={lazyComponent(
+                      `apps/${app.public.source}`,
+                      () => import(`apps/${app.public.source}`)
                     )}
                   />
                 )
@@ -118,7 +120,10 @@ class App extends Component {
                     <Route
                       path={app.baseUrl}
                       key={index}
-                      component={React.lazy(() => import(`apps/${app.source}`))}
+                      component={lazyComponent(
+                        `apps/${app.source}`,
+                        () => import(`apps/${app.source}`)
+                      )}
                     />
                   )
                 })}
@@ -126,6 +131,12 @@ class App extends Component {
                 {/* Default 404 page */}
                 <Route component={NoMatch} />
               </Switch>
+            )}
+
+            {/* The app list could not load because the server is busy;
+            setAppList keeps retrying in the background */}
+            {appList && !appList.isLoaded && appList.errored && (
+              <Route component={ServerBusy} />
             )}
           </Switch>
         </Router>
